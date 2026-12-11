@@ -6,50 +6,51 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          repository: nightwatchjs/nightwatch
+          ref: 765afc35669d24563b5ae98a84c34b6857c3fc01
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          repository: nightwatchjs/nightwatch
-          ref: 765afc35669d24563b5ae98a84c34b6857c3fc01
-          path: source
+          path: .verification
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: source/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Install upstream dependencies
-        working-directory: source
         run: npm ci
+      - name: Check the unmodified stack trace fixture
+        run: node node_modules/mocha/bin/mocha test/src/utils/testStackTrace.js
       - name: Reproduce the missing arguments
-        working-directory: source
         shell: bash
         run: |
-          git apply ../regression.patch
+          git apply .verification/regression.patch
           set +e
-          node node_modules/mocha/bin/mocha test/src/runner/cli/testCliRunnerParallel.js --grep 'preserves the original CLI' > ../baseline.log 2>&1
+          node node_modules/mocha/bin/mocha test/src/runner/cli/testCliRunnerParallel.js --grep 'preserves the original CLI' > .verification/baseline.log 2>&1
           rc=$?
           set -e
-          cat ../baseline.log
+          cat .verification/baseline.log
           test "$rc" -eq 1
-          grep -F -- 'AssertionError' ../baseline.log
-          grep -F -- 'smoke tests' ../baseline.log
+          grep -F -- 'AssertionError' .verification/baseline.log
+          grep -F -- 'smoke tests' .verification/baseline.log
       - name: Verify the worker and parallel runners
-        working-directory: source
         run: |
-          git apply ../fix.patch
+          git apply .verification/fix.patch
           node node_modules/mocha/bin/mocha test/src/runner/cli/testCliRunnerParallel.js test/src/cli/testParallelExecution.js test/src/cli/testParallelExecutionExitCode.js --timeout 20000
       - name: Run ESLint
-        working-directory: source
         run: npm run eslint
       - name: Run the full Nightwatch suite
-        working-directory: source
         shell: bash
         run: |
-          npm test > ../suite.log 2>&1 || { tail -n 170 ../suite.log; exit 1; }
-          tail -n 12 ../suite.log
+          npm test > .verification/suite.log 2>&1 || { tail -n 170 .verification/suite.log; exit 1; }
+          tail -n 12 .verification/suite.log

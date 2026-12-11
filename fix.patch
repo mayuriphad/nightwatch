@@ -1,0 +1,13 @@
+diff --git a/lib/runner/concurrency/worker-process.js b/lib/runner/concurrency/worker-process.js
+index f86a7d98746f7c551cb5127fd295e5fb9c6b134f..d853fb61f57d3461222389df1d47c3089f0cc695 100644
+--- a/lib/runner/concurrency/worker-process.js
++++ b/lib/runner/concurrency/worker-process.js
+@@ -28,7 +28,7 @@ class WorkerPool extends EventEmitter {
+     this.piscina = new Piscina({
+       filename: WORKER_FILE,
+       maxThreads: maxWorkerCount,
+-      argv: args,
++      argv: [...args, ...process.argv.slice(2)],
+       env: {
+         ...process.env,
+         __NIGHTWATCH_PARALLEL_MODE: '1'

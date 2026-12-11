@@ -1,0 +1,30 @@
+name: Verify perform callback failures
+on:
+  push:
+    branches: [verify/perform-callback-3386]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2a1f3edaa223b66d9dd9e1dc1b3b45fb2f70ddee
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run eslint
+      - name: Run full test suite
+        shell: bash
+        run: |
+          npm test > "$RUNNER_TEMP/nightwatch.log" 2>&1 || { tail -n 120 "$RUNNER_TEMP/nightwatch.log"; exit 1; }
+          tail -n 8 "$RUNNER_TEMP/nightwatch.log"
